@@ -12,6 +12,8 @@ Die [Promptprüfung vom 19. November 2026](../docs/prompt-audit-2026-11-19.md) d
 
 Aktuelle technische Leitplanken:
 
+- Nach persönlicher Freigabe und erfolgreicher lokaler Veröffentlichung verifiziert der Dispatcher das Zielpaket und entfernt den zugehörigen datierten Arbeitsordner samt Revisionen, Prüfbildern und Cache. Freigegebene Pakete, private Quellen und andere offene Aufträge bleiben erhalten; der Agent kontrolliert den Bereinigungserfolg nach den Regeln in `AGENTS.md` und Prompt 10.
+
 - `08_HTML_CSS_DESIGNREGELN.md` verlangt A4-Seiten mit `210mm × 297mm`; Vorschauabstände, Schatten und Seitenhintergründe stehen ausschließlich in `@media screen`. Ein Selektor wie `.page + .page` wird im Druckmodus ausdrücklich auf `margin-top: 0` zurückgesetzt.
 - Der Layoutcheck arbeitet zweistufig: isolierte PNG-/DOM-Prüfung jeder expliziten `.page` und vollständige Druckvorprüfung des Original-HTMLs. Die Druckseitenzahl muss exakt der Zahl der `.page`-Container entsprechen; der Bericht verwendet Schema 3.
 - `11_TECHNISCHER_CHECK_WORKFLOW.md` beschreibt den privaten `Pruefstand.json`-Cache in Schema 2 mit den Stufenstatus `running`, `passed` und `failed`. Fehlgeschlagene oder unterbrochene Stufen werden nicht aus dem Cache wiederverwendet; der Status stellt den letzten Versuch über `technicalAttempt` dar.

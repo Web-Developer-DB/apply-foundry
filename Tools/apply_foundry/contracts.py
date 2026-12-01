@@ -8,7 +8,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from .errors import ContractError
 from .io import artifact_record, canonical_json, read_json, sha256_bytes, sha256_file
-from .paths import parse_date, safe_path
+from .paths import parse_date, safe_path, validate_portable_relative
 
 
 DOCUMENTS = ("lebenslauf", "anschreiben", "email_nachricht")
@@ -61,6 +61,38 @@ def require_application_decision(order: Mapping[str, Any]) -> None:
     if decision == "nicht_bewerben":
         raise ContractError("Auftrag ist mit nicht_bewerben beendet; keine technische Vorbereitung oder Veröffentlichung.")
     raise ContractError("Bewerbungsentscheidung muss vor der Finalisierung ausdrücklich auf bewerben gesetzt sein.")
+
+
+def published_manifest(target: Path, root: Path, *, expected_sha256: Optional[str] = None,
+                       approval_id: Optional[str] = None) -> Dict[str, Any]:
+    """Validate the complete installed package before treating work as disposable."""
+    target = safe_path(target, root, must_exist=True, kind="dir")
+    manifest_path = safe_path(target / "Manifest.json", target, must_exist=True, kind="file")
+    if expected_sha256 is not None and sha256_file(manifest_path) != expected_sha256:
+        raise ContractError("Veröffentlichtes Manifest stimmt nicht mit dem installierten Satz überein.")
+    value = read_json(manifest_path)
+    if not isinstance(value, dict) or value.get("schemaVersion") != 1:
+        raise ContractError("Veröffentlichtes Manifest besitzt kein unterstütztes Schema.")
+    review = value.get("personalReview")
+    if not isinstance(review, dict) or review.get("confirmed") is not True or not review.get("approvalId"):
+        raise ContractError("Veröffentlichtes Paket besitzt keine persönliche Freigabe.")
+    if approval_id is not None and review.get("approvalId") != approval_id:
+        raise ContractError("Veröffentlichtes Paket gehört zu einer anderen Freigabe.")
+    records = value.get("files")
+    if not isinstance(records, list) or not records or not all(validate_artifact_record(item) for item in records):
+        raise ContractError("Veröffentlichtes Manifest enthält keinen vollständigen Dateisatz.")
+    names = [validate_portable_relative(item.get("path"), "Manifestpfad") for item in records]
+    if len(set(names)) != len(names) or "Manifest.json" in names:
+        raise ContractError("Manifest enthält doppelte oder selbstreferenzierende Dateipfade.")
+    actual = []
+    for path in target.rglob("*"):
+        safe_path(path, target, must_exist=True)
+        if path.is_file() and path != manifest_path:
+            actual.append(path.relative_to(target).as_posix())
+    if sorted(names) != sorted(actual):
+        raise ContractError("Veröffentlichtes Paket weicht vom manifestierten Dateisatz ab.")
+    assert_artifacts_current(records, target)
+    return value
 
 
 def require_universal_snapshot(order: Mapping[str, Any], candidate: Path) -> Path:
@@ -279,5 +311,5 @@ def validate_artifact_record(record: Mapping[str, Any]) -> bool:
 __all__ = [
     "approval_records", "artifact_record", "artifact_set_hash", "assert_artifacts_current",
     "document_scope", "new_approval_id", "new_evidence_draft", "new_matrix_draft",
-    "scope_from_cli", "validate_artifact_record",
+    "published_manifest", "scope_from_cli", "validate_artifact_record",
 ]

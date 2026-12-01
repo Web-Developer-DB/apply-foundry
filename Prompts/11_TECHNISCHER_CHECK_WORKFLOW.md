@@ -34,7 +34,7 @@ rg -g "*.html" "SUCHMUSTER" "ORDNER"
 - Tokenzahlen niemals schätzen oder aus Textlängen beziehungsweise Teilwerten ableiten. Exakte Zahlen sind nur zulässig, wenn die Agentenlaufzeit sie maschinenlesbar bereitstellt.
 - Ein Runtime-Fingerprint aus Betriebssystem, Architektur, Sprache und Version der Kernruntime sowie – bei Browserläufen – Browsername, Version und ausführbarer Datei bindet technische Nachweise an die Laufzeit. Nach einem Wechsel zwischen Windows und Linux oder umgekehrt Auftrag und Kandidaten erhalten, Layout-, PDF-, ATS-, Finalisierungs- und Sichtnachweise aber vollständig neu erzeugen.
 - Der gemeinsame Python-Kern schreibt Berichte und Zustandsdateien atomar als UTF-8 und aktualisiert sie innerhalb pfadbasierter Sperren mit begrenzten Wiederholungen. Ein abgebrochener Austausch darf keine Teil-JSON-Datei hinterlassen.
-- `Sichtfreigabe.json` ist der einzige technische Veröffentlichungsnachweis. Die Freigabe-ID, der vorbereitete Finalisierungsbericht und jeder geprüfte Artefakt-Hash müssen aktuell übereinstimmen; ein altes `--visuell-geprueft` ersetzt diesen Nachweis nicht.
+- Vor der Veröffentlichung ist `Sichtfreigabe.json` der einzige technische Freigabenachweis. Die Freigabe-ID, der vorbereitete Finalisierungsbericht und jeder geprüfte Artefakt-Hash müssen aktuell übereinstimmen; ein altes `--visuell-geprueft` ersetzt diesen Nachweis nicht. Nach erfolgreicher Veröffentlichung und Arbeitsbereinigung hält das verifizierte Zielmanifest Freigabe-ID und Dateihashes fest.
 
 ## Gemeinsamer Plattform- und CLI-Vertrag
 
@@ -113,6 +113,8 @@ Liegen automatische Layoutwarnungen vor, muss zusätzlich eine konkrete Sichtbew
 
 Die Veröffentlichung wird verweigert, wenn Quellen, Auftrag, Kandidatendateien oder Screenshots nach der Vorbereitung verändert wurden. Das gilt bei individuellen Lebensläufen auch für das spätere Hinzufügen, Ändern oder Löschen von `Private/Daten/Passfoto.png`. Sie kopiert nicht dateiweise in den Zielordner, sondern veröffentlicht das validierte Set über einen privaten Staging-Ordner gemeinsam. `Versand/` enthält ausschließlich die ausgewählten PDF-Anlagen und gegebenenfalls den E-Mail-Text; `Intern/` enthält vorhandene HTML-Quellen und Nachweise. `Manifest.json` bindet Dokumentumfang und jede veröffentlichte Datei an ihren SHA-256-Wert; das Foto selbst wird nicht separat veröffentlicht.
 
+Nach der Installation prüfen beide Veröffentlichungswege das Zielmanifest, den exakten Dateibestand, sämtliche Dateihashes und die Freigabe-ID. Erst danach entfernen sie ausschließlich den datierten Arbeitsordner dieses Auftrags mit allen Unterordnern und eine dadurch leere `_Arbeitsdateien`-Sammlung. Bereinigungsfehler werden nach begrenzten Wiederholungen mit Exitcode `1` und Restpfad gemeldet; das bereits veröffentlichte Paket wird dafür nicht zurückgerollt. Der Agent unterscheidet dann ausdrücklich zwischen erfolgreicher Veröffentlichung und unvollständiger Bereinigung. Offene Aufträge und private Stammquellen werden niemals mitgelöscht. Es entstehen anschließend keine neuen Checkpoints oder Tokenberichte im gelöschten Arbeitsstand.
+
 Layout- und PDF-Einzelwerkzeuge lösen relative Berichtspfade gegen das Aufrufverzeichnis auf, nicht gegen ihren Ausgabeordner. Isolierte Browserprofile und Capture-Dateien werden auch nach kontrollierten Fehlern mit begrenzten Wiederholungen entfernt; eine leere `.browser-tmp`-Wurzel bleibt nicht als Arbeitsrest zurück.
 
 Die nachfolgenden Einzelwerkzeuge bleiben für Diagnose, Entwicklung und gezielte Wiederholungen verfügbar. Für neue Bewerbungen ersetzt ihre manuelle Verkettung nicht den verbindlichen Finalisierungsworkflow.
@@ -133,7 +135,7 @@ Ohne maschinenlesbare Nutzungsdaten schreibt das Werkzeug ausschließlich Nullwe
 
 Zulässige Messbereiche sind `lebenslauf`, `gesamte_bewerbung` und `technische_vorbereitung`. Anbieter, Modell, eine nicht sensible Vorgangs-ID, Beginn, Ende, Eingabe-, Ausgabe-, Cache-Lese-, Cache-Schreib-, Reasoning- und Gesamt-Tokens werden nur gespeichert, soweit die Laufzeit sie tatsächlich ausweist. Kann sie nur die gesamte Sitzung messen, muss `--messumfang gesamte_agentensitzung` gesetzt und diese Einschränkung in der Konsolenausgabe genannt werden.
 
-`Tokenverbrauch.json` bleibt im privaten Arbeitsordner. Der Bericht ist kein Qualitätsnachweis, blockiert weder Vorbereitung noch Veröffentlichung, gelangt nicht nach `Versand/` und wird standardmäßig nicht in `Manifest.json` aufgenommen. Er speichert keine API-Schlüssel, Zugangsdaten, vollständigen Prompts oder privaten Bewerbungsinhalte.
+`Tokenverbrauch.json` bleibt bis zur Abschlussbereinigung im privaten Arbeitsordner und wird mit diesem entfernt. Der Bericht ist kein Qualitätsnachweis, blockiert weder Vorbereitung noch Veröffentlichung, gelangt nicht nach `Versand/` und wird standardmäßig nicht in `Manifest.json` aufgenommen. Er speichert keine API-Schlüssel, Zugangsdaten, vollständigen Prompts oder privaten Bewerbungsinhalte.
 
 ## Einzelprüfer nur für Diagnose
 
@@ -312,7 +314,8 @@ Ein optisch korrektes PDF ohne ausreichend extrahierbaren Text ist nicht versand
 6. Bei Layoutproblemen Kandidaten-HTML korrigieren und die Vorbereitung vollständig wiederholen.
 7. Bei Dichte- oder Layoutwarnungen die Sichtbewertung als Freigabenotiz dokumentieren.
 8. Erst nach neuer eindeutiger Sichtprüfungsbestätigung die im Bericht ausgegebene ID mit dem Subcommand `freigabe --bestaetigt` an den unveränderten Artefaktsatz binden und anschließend mit `finalisieren --veroeffentlichen` atomar veröffentlichen. Das Legacy-Argument `--visuell-geprueft` erteilt keine Freigabe.
-9. Bei Fehlern nicht final melden; der finale Zielordner muss unverändert bleiben. Der Tokenbericht darf einen ansonsten erfolgreichen Lauf nicht blockieren.
+9. Bei Fehlern vor erfolgreicher Veröffentlichung nicht final melden; der finale Zielordner muss unverändert bleiben. Der Tokenbericht darf einen ansonsten erfolgreichen Lauf nicht blockieren.
+10. Nach erfolgreicher Veröffentlichung den verifizierten Zielbestand und die Entfernung des auftragszugehörigen Arbeitsordners kontrollieren. Bei einem reinen Bereinigungsfehler bleibt das gültige Zielpaket bestehen; den Restpfad nennen und keinen vollständigen Abschluss behaupten.
 
 ## CI und gestufter Plattform-Rollout
 

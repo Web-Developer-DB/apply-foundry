@@ -41,7 +41,7 @@ from .paths import infer_work_context, require_private_applications_root, safe_p
 from .contracts import (
     approval_records, approved_candidate_files, artifact_set_hash, assert_artifacts_current,
     document_scope, new_approval_id, require_application_decision, require_universal_snapshot,
-    universal_active_path, validate_universal_order,
+    published_manifest, universal_active_path, validate_universal_order,
 )
 
 
@@ -1096,6 +1096,7 @@ def _manifest(stage: Path, order: Mapping[str, Any], source_inputs: Mapping[str,
         "struktur": {"versand": "nur laut Dokumentumfang ausgewählte PDF-Anlagen und E-Mail-Nachricht", "intern": "HTML-Quellen, Analyse und Prüfdokumente"},
         "sourceInputs": {name: {"name": value.get("name") or Path(str(value.get("path", ""))).name, "sha256": value.get("sha256")} for name, value in source_inputs.items()},
         "personalReview": {"kind": approval.get("reviewKind"), "confirmed": True, "approvalId": approval.get("approvalId"), "note": approval.get("note", "")},
+        "workId": Path(str(order.get("arbeitsOrdner", ""))).name,
         "files": files,
     }
     target = stage / "Manifest.json"
@@ -1129,6 +1130,44 @@ def _install_directory(stage: Path, target: Path, replace: bool) -> None:
         if moved and backup.exists() and not target.exists():
             os.replace(backup, target)
         raise
+
+
+def _cleanup_published_work(ctx: Any, work: Path, target: Path, manifest_sha256: str, approval_id: str) -> int:
+    """Delete only this completed work tree after verifying the installed package."""
+    try:
+        context = infer_work_context(work)
+        if work.parent.parent.name == "_Universal-Lebenslauf":
+            order = read_json(work / "Universalauftrag.json")
+            expected = universal_active_path(context.applications_root, validate_universal_order(order, work))
+        else:
+            expected = context.target
+        if target != expected or target.is_relative_to(work) or work.is_relative_to(target):
+            raise ContractError("Bereinigungsziel gehört nicht zum aktuellen Arbeitsauftrag.")
+        published_manifest(target, context.applications_root, expected_sha256=manifest_sha256, approval_id=approval_id)
+        # Reject aliases even inside otherwise disposable revision/capture folders.
+        for path in work.rglob("*"):
+            safe_path(path, work, must_exist=True)
+        for attempt in range(3):
+            try:
+                shutil.rmtree(work)
+                break
+            except FileNotFoundError:
+                if not work.exists():
+                    break
+                if attempt == 2:
+                    raise
+            except OSError:
+                if attempt == 2:
+                    raise
+            time.sleep(0.05 * (attempt + 1))
+        collection = work.parent
+        if collection.is_dir() and not any(collection.iterdir()):
+            collection.rmdir()
+    except (WorkflowError, OSError) as exc:
+        _emit(ctx, f"[WARNUNG] Unterlagen veröffentlicht, Arbeitsbereinigung nicht abgeschlossen: {work} ({exc})", error=True)
+        return 1
+    _emit(ctx, f"[OK] Arbeitsdaten des freigegebenen Auftrags entfernt: {work}")
+    return 0
 
 
 def _normal_publish(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, Any]) -> int:
@@ -1237,7 +1276,7 @@ def _normal_publish(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, Any])
     except WorkflowError as exc:
         _emit(ctx, f"[WARNUNG] Checkpoint konnte nicht aktualisiert werden: {exc}")
     _emit(ctx, f"[OK] Bewerbung lokal veröffentlicht: {paths['target']}")
-    return 0
+    return _cleanup_published_work(ctx, work, paths["target"], published["publishedManifest"]["sha256"], approval["approvalId"])
 
 
 def finalisieren(ctx: Any, args: Mapping[str, Any]) -> int:
@@ -1380,15 +1419,13 @@ def _universal_publish(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, An
             "personalReview": {"kind": "png_sichtpruefung", "confirmed": True, "approvalId": approval.get("approvalId"), "note": note},
             "layoutWarnings": warnings, "sourceInputs": prepared.get("sources"), "files": files,
         })
+        manifest_sha256 = sha256_file(stage / "Manifest.json")
         _install_directory(stage, paths["active"], bool(_arg(args, "ersetzen", False)))
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise
-    shutil.rmtree(work)
-    if work.parent.is_dir() and not any(work.parent.iterdir()):
-        work.parent.rmdir()
     _emit(ctx, f"[OK] Universeller Lebenslauf aktiviert: {paths['active']}")
-    return 0
+    return _cleanup_published_work(ctx, work, paths["active"], manifest_sha256, approval["approvalId"])
 
 
 def universal_finalisieren(ctx: Any, args: Mapping[str, Any]) -> int:

@@ -67,6 +67,14 @@ Ein Pacman-Plan weist ausdrücklich aus, dass der erste Installationslauf mit `-
 - Verwende zur technischen Vorbereitung neuer oder fortgesetzter Bewerbungen den vollständigen Plattform-Dispatcher `python3 Tools/bewerbung.py finalisieren`, für eigenständige Universalaufträge `universal-finalisieren`. Einzelprüfer dienen nur der gezielten Diagnose und lockern keinen dieser Verträge.
 - Aktualisiere nach jeder sinnvollen Workflow-Grenze den privaten `Workflow-Checkpoint.json` über den Plattform-Dispatcher mit `checkpoint`. Der Checkpoint enthält nur Schritt, Status, Pfade, Größen und SHA-256-Werte; er speichert weder Rohchat noch Kopien privater Quellen und ist nie selbst ein Freigabe- oder Wahrheitsnachweis. Ist er veraltet, rekonstruiere den Stand weiterhin aus den Originalartefakten.
 
+## Abschluss und Bereinigung
+
+Nach persönlicher Freigabe und erfolgreicher lokaler Veröffentlichung gehört die Bereinigung zum Auftrag. Der Dispatcher prüft zuerst den installierten Zielbestand, dessen Manifest, Dateihashes und Freigabe-ID und entfernt danach ausschließlich den zugehörigen datierten Arbeitsordner samt Kandidaten, Prüfbildern, Revisionen, Designversuchen, Cache und Diagnoseberichten. Eine dadurch leere `_Arbeitsdateien`-Sammlung wird ebenfalls entfernt. Für diese auftragsgebundene Abschlussbereinigung ist keine weitere Rückfrage nötig.
+
+Erhalten bleiben freigegebene Pakete mit `Versand/`, `Intern/` und `Manifest.json`, private Stammdaten, Fotos und andere Aufträge. Vor der Freigabe, bei fehlgeschlagener Veröffentlichung oder ungültigem Zielpaket werden Arbeitsdaten nicht gelöscht. Ältere oder fremde Arbeitsstände werden nicht pauschal als Müll eingestuft und nicht nebenbei gelöscht.
+
+Prüfe den tatsächlichen Bereinigungserfolg vor der Abschlussmeldung. Bei einem Fehler nenne den erreichten Veröffentlichungsstand und den verbliebenen Pfad; behaupte keine vollständige Bereinigung. Erzeuge nach dem Löschen keinen neuen Checkpoint, Tokenbericht oder Arbeitsordner. Spätere Standabfragen verwenden den verifizierten veröffentlichten Bestand; eine Überarbeitung beginnt mit einem neuen Arbeitsstand.
+
 ## Token- und Nutzungsangaben
 
 Tokenzahlen dürfen niemals geschätzt, aus Textlängen hochgerechnet oder aus Teilwerten erfunden werden. Verwende exakte Werte nur, wenn die Agentenlaufzeit sie maschinenlesbar bereitstellt. Trenne gemessene Werte deutlich von einer ausdrücklich als Schätzung gelieferten Kostenangabe; führe für eine Schätzung keinen zusätzlichen Modellaufruf aus.

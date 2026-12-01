@@ -201,6 +201,16 @@ Platzhalter, Warnhinweise und Entwürfe der Hilfsskripte gehören ausschließlic
 
 Browserprofile, isolierte Capture-HTMLs, Staging- und Backup-Verzeichnisse sind technische Laufzeitdaten. Sie werden nach Erfolg und nach kontrollierten Fehlerpfaden mit begrenzten Wiederholungsversuchen entfernt. Leere globale `.browser-tmp`-Wurzeln dürfen nach dem Lauf nicht bestehen bleiben.
 
+## Arbeitsdaten nach lokaler Freigabe entfernen
+
+Nach persönlicher Freigabe, erfolgreicher Veröffentlichung und anschließender Prüfung des installierten Pakets entfernt der Dispatcher den vollständigen datierten Arbeitsordner dieses Auftrags. Das gilt für stellenbezogene Bewerbungen und eigenständige Universal-Lebensläufe. Entfernt werden damit auch Kandidatenkopien, Screenshots, PDF-Zwischenstände, `Revisionen/`, Designreviews, Prüfstands-Cache, Checkpoint und optionaler Tokenbericht. Leere übergeordnete `_Arbeitsdateien`-Sammlungen werden entfernt.
+
+`Versand/`, `Intern/` und `Manifest.json` im veröffentlichten Zielpaket bleiben erhalten. Sie enthalten die freigegebenen Ergebnisse und die vorgesehenen endgültigen internen Unterlagen. Stammdaten, Profildateien, Passfoto und andere offene Aufträge gehören nicht zur Bereinigung. Es gibt keinen pauschalen Löschlauf über alle Firmen-, Universal- oder Archivordner und kein Verschieben des Arbeitsmülls in ein neues Sammelarchiv.
+
+Vor dem Löschen müssen Zielmanifest, vollständiger Dateisatz, Dateihashes und persönliche Freigabe-ID geprüft sein. Erst danach wird ausschließlich der vom Auftrag abgeleitete Arbeitsordner entfernt; unsichere Pfade und Verknüpfungen blockieren die Bereinigung. Ein fehlgeschlagener oder noch ungeprüfter Auftrag behält seinen Arbeitsstand. Bleibt die Bereinigung wegen eines Dateizugriffsfehlers unvollständig, wird dies mit Restpfad und Fehler gemeldet; das gültige Zielpaket bleibt bestehen.
+
+Der Agent kontrolliert den Abschluss und verweist anschließend auf die endgültigen Dateien. Nach der Bereinigung werden keine neuen Arbeitsberichte angelegt. `status` kann abgeschlossene stellenbezogene Bewerbungen aus dem verifizierten Zielmanifest erkennen, auch wenn der alte Arbeitsordner nicht mehr existiert. `universal-status` verwendet die gültige Aktivfassung. Für eine Überarbeitung wird ein neuer Arbeitsstand angelegt; frühere Freigaben werden nicht wiederverwendet.
+
 ## Plattformregeln
 
 - Projektinterne Pfade werden in der Dokumentation mit `/` geschrieben.

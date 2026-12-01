@@ -112,9 +112,21 @@ Module und wird dort nicht jeweils neu definiert.
    python3 Tools/bewerbung.py finalisieren --arbeitsordner "ARBEITSORDNER" --veroeffentlichen
    ```
 
+10. Prüfe, dass der Dispatcher nach erfolgreicher Veröffentlichung den
+    installierten Manifest-Satz validiert und den zugehörigen Arbeitsordner
+    entfernt hat. Erst dann ist auch die Abschlussbereinigung erledigt.
+    Regeln und geschützte Bestände stehen in `AGENTS.md`, Details in Prompt 10.
+    Lege danach keinen neuen Checkpoint oder Tokenbericht an.
+
 ## Fortsetzen ohne Chatverlauf
 
 Eine reine Standabfrage verändert weder Auftrag, Kandidaten noch Profil.
+
+Nach der Abschlussbereinigung einer stellenbezogenen Bewerbung erkennt
+`status` den freigegebenen Stand anhand des verifizierten Zielmanifests; auch
+der bisherige `--arbeitsordner` darf dafür angegeben werden. Fehlende
+Arbeitsdateien eines solchen abgeschlossenen Auftrags sind kein Anlass,
+Kandidaten neu anzulegen. Eine Überarbeitung benötigt einen neuen Arbeitsstand.
 
 1. Bestimme den vom Nutzer gemeinten Arbeitsstand. Nutze bei fehlendem Pfad
    `python3 Tools/bewerbung.py status --als-json`; bei mehreren passenden
@@ -166,8 +178,10 @@ Anschreiben noch E-Mail. Er verwendet keine erfundene Firma oder Stellenanzeige.
    `python3 Tools/bewerbung.py universal-finalisieren --arbeitsordner "ARBEITSORDNER" --veroeffentlichen`.
    Eine vorhandene aktive Fassung wird nur im ausdrücklich beauftragten
    Aktualisierungsprozess mit zusätzlichem `--ersetzen` ersetzt. Der Dispatcher
-   bereinigt anschließend den datierten Arbeitsordner; die Aktivfassung bleibt
-   je Fachrichtung getrennt.
+   prüft anschließend den aktivierten Manifest-Satz und bereinigt den datierten
+   Arbeitsordner einschließlich aller darin liegenden Revisionen und
+   Prüfbilder. Kontrolliere diesen Abschluss; lege danach keine Arbeitsdaten
+   neu an. Die Aktivfassung bleibt je Fachrichtung getrennt.
 
 Bei Verwendung in einer Bewerbung wird ausschließlich die freigegebene
 Aktivfassung hashgleich übernommen. Eine neue Aktivfassung verändert keine

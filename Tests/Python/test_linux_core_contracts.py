@@ -44,7 +44,7 @@ from Tools.apply_foundry.contracts import (  # noqa: E402
     scope_from_cli,
 )
 from Tools.apply_foundry.errors import CliUsageError, ContractError, UnsafePathError  # noqa: E402
-from Tools.apply_foundry.commands_browser import finalisieren  # noqa: E402
+from Tools.apply_foundry.commands_browser import _cleanup_published_work, _manifest, finalisieren  # noqa: E402
 from Tools.apply_foundry.io import artifact_record, read_json, sha256_file, write_atomic_json, write_atomic_text  # noqa: E402
 from Tools.apply_foundry.paths import resolve_order_paths, safe_path, slug, validate_portable_relative  # noqa: E402
 from Tools.apply_foundry.registry import COMMANDS  # noqa: E402
@@ -135,6 +135,123 @@ class SyntheticProject:
     def assert_code(code):
         if code != 0:
             raise AssertionError("synthetic command returned %s" % code)
+
+
+class PublicationCleanupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.project = SyntheticProject(Path(self.temp.name))
+        self.work, _ = self.project.create_application()
+        self.order = read_json(self.work / "Bewerbungsauftrag.json")
+        self.target = resolve_order_paths(self.order, self.project.applications).target
+        self.approval_id = "FR-123456789ABC"
+        self.payload = self.target / "Versand/Lebenslauf - Person.Test.pdf"
+        write_atomic_text(self.payload, "Ausschließlich synthetischer veröffentlichter Testinhalt")
+        self.manifest = _manifest(self.target, self.order, {}, {
+            "approvalId": self.approval_id, "reviewKind": "png_sichtpruefung",
+        })
+        self.manifest_hash = sha256_file(self.manifest)
+
+    def cleanup_work(self, target=None, manifest_hash=None, approval_id=None):
+        return _cleanup_published_work(
+            self.project.context, self.work, target or self.target,
+            manifest_hash or self.manifest_hash, approval_id or self.approval_id,
+        )
+
+    def test_cleanup_removes_revisions_but_preserves_other_orders_sources_and_final_files(self):
+        source_hashes = (sha256_file(self.project.master), sha256_file(self.project.profile))
+        sibling = self.work.parent / "2026-08-24--Anderer-Auftrag/Notiz.md"
+        write_atomic_text(sibling, "Noch nicht freigegebener synthetischer Auftrag")
+        for name in ("Revisionen/v1/Entwurf.html", "Designreview/Seite.png", "Layoutcheck/Seite.png"):
+            write_atomic_text(self.work / name, "Temporäres synthetisches Arbeitsartefakt")
+        self.assertEqual(0, self.cleanup_work())
+        self.assertFalse(self.work.exists())
+        self.assertTrue(sibling.is_file())
+        self.assertTrue(self.payload.is_file())
+        self.assertEqual(self.manifest_hash, sha256_file(self.manifest))
+        self.assertEqual(source_hashes, (sha256_file(self.project.master), sha256_file(self.project.profile)))
+
+    def test_empty_collection_is_removed_and_status_uses_verified_publication(self):
+        self.assertEqual(0, self.cleanup_work())
+        self.assertFalse(self.work.parent.exists())
+        for arguments in ({"arbeitsordner": self.work, "als_json": True}, {"als_json": True}):
+            self.project.reset_output()
+            self.assertEqual(0, handle_status(self.project.context, arguments))
+            result = json.loads(self.project.stdout.getvalue())
+            self.assertEqual("veroeffentlicht", result["phase"])
+            self.assertTrue(result["publishedManifestValid"])
+            self.assertTrue(result["workFolderRemoved"])
+            self.assertFalse(result["missingCandidateFiles"])
+        self.payload.write_text("Nachträglich verändertes Ergebnis", encoding="utf-8")
+        with self.assertRaises(ContractError):
+            handle_status(self.project.context, {"arbeitsordner": self.work, "als_json": True})
+
+    def test_corrupt_or_unapproved_package_never_causes_cleanup(self):
+        self.payload.write_text("Geändert", encoding="utf-8")
+        self.assertEqual(1, self.cleanup_work())
+        self.assertTrue((self.work / "Bewerbungsauftrag.json").is_file())
+        write_atomic_text(self.payload, "Ausschließlich synthetischer veröffentlichter Testinhalt")
+        self.assertEqual(1, self.cleanup_work(approval_id="FR-AAAAAAAAAAAA"))
+        value = read_json(self.manifest)
+        value["personalReview"]["confirmed"] = False
+        write_atomic_json(self.manifest, value)
+        self.assertEqual(1, self.cleanup_work(manifest_hash=sha256_file(self.manifest)))
+        self.assertTrue(self.work.is_dir())
+
+    def test_wrong_target_and_unmanifested_files_preserve_work(self):
+        other = self.project.applications / "Andere-Firma/2026-08-23--Rolle"
+        self.assertEqual(1, self.cleanup_work(target=other))
+        write_atomic_text(self.target / "Intern/Unbekannt.md", "Nicht im Manifest")
+        self.assertEqual(1, self.cleanup_work())
+        self.assertTrue(self.work.is_dir())
+
+    def test_legacy_target_inside_work_cannot_be_removed_with_its_parent(self):
+        target = self.work / "Ergebnis"
+        order = dict(self.order, schemaVersion=4, zielOrdner=str(target),
+                     arbeitsOrdner=str(self.work), kandidatOrdner=str(self.work / "Kandidat"))
+        write_atomic_json(self.work / "Bewerbungsauftrag.json", order)
+        payload = target / "Versand/Email-Nachricht--Beispiel-GmbH.md"
+        write_atomic_text(payload, "Synthetisches veröffentlichtes Ergebnis")
+        manifest = _manifest(target, order, {}, {"approvalId": self.approval_id})
+        self.assertEqual(1, self.cleanup_work(target=target, manifest_hash=sha256_file(manifest)))
+        self.assertTrue(payload.is_file())
+        self.assertTrue(self.work.is_dir())
+
+    def test_deletion_failure_is_reported_without_damaging_publication(self):
+        with mock.patch("Tools.apply_foundry.commands_browser.shutil.rmtree", side_effect=PermissionError("synthetic lock")) as remove:
+            self.assertEqual(1, self.cleanup_work())
+        self.assertEqual(3, remove.call_count)
+        self.assertTrue(self.work.is_dir())
+        self.assertEqual(self.manifest_hash, sha256_file(self.manifest))
+        self.assertIn("Arbeitsbereinigung nicht abgeschlossen", self.project.stderr.getvalue())
+
+    def test_symlink_inside_work_is_never_followed_or_deleted(self):
+        link = self.work / "Verknuepfung"
+        try:
+            link.symlink_to(self.project.data, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symbolische Links sind in dieser Umgebung nicht verfügbar")
+        self.assertEqual(1, self.cleanup_work())
+        self.assertTrue(self.project.master.is_file())
+        self.assertTrue(self.work.is_dir())
+
+    def test_universal_uses_same_cleanup_after_matching_manifest(self):
+        handle_universal_neu(self.project.context, {
+            "datum": "2026-08-23", "fachrichtung": "systemadministration",
+            "bewerbungen_root": self.project.applications,
+            "stammdaten_path": self.project.master, "profil_path": self.project.profile,
+        })
+        work = self.project.applications / "_Universal-Lebenslauf/_Arbeitsdateien/2026-08-23--Systemadministration"
+        active = self.project.applications / "_Universal-Lebenslauf/Aktiv--Systemadministration"
+        order = read_json(work / "Universalauftrag.json")
+        write_atomic_text(active / "Versand/Lebenslauf - Person.Test.pdf", "Synthetische Universal-Ausgabe")
+        manifest = _manifest(active, order, {}, {"approvalId": self.approval_id})
+        self.assertEqual(0, _cleanup_published_work(self.project.context, work, active, sha256_file(manifest), self.approval_id))
+        self.assertFalse(work.exists())
+        self.assertFalse(work.parent.exists())
+        self.assertTrue((active / "Versand/Lebenslauf - Person.Test.pdf").is_file())
+        self.assertTrue(self.work.is_dir())
 
 
 class CliAndPathTests(unittest.TestCase):

@@ -509,8 +509,12 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
             self.assertTrue((target / "Manifest.json").is_file())
             self.assertEqual(2, len(list((target / "Versand").glob("*.pdf"))))
             self.assertEqual(1, len(list((target / "Versand").glob("Email-Nachricht--*.md"))))
-            published = json.loads(final_report_path.read_text(encoding="utf-8"))
-            self.assertEqual("veroeffentlicht", published["status"])
+            self.assertFalse(work.exists())
+            self.assertFalse(work.parent.exists())
+            published = json.loads((target / "Manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(prepared["approvalRequest"]["approvalId"], published["personalReview"]["approvalId"])
+            status = cli("status", "--arbeitsordner", work, "--als-json")
+            self.assertEqual("veroeffentlicht", json.loads(status.stdout)["phase"])
             self.assertFalse(any(path.name.startswith((".publish-", ".backup-")) for path in target.parent.iterdir()))
 
     def test_universal_two_page_finalization_approval_and_activation(self):

@@ -34,6 +34,7 @@ from .contracts import (
     document_scope,
     new_evidence_draft,
     new_matrix_draft,
+    published_manifest,
     require_universal_snapshot,
     require_application_decision,
     scope_from_cli,
@@ -644,7 +645,26 @@ def _latest_work(ctx: CommandContext) -> Path:
             except WorkflowError:
                 pass
     if not candidates:
-        raise ContractError("Kein gültiger Bewerbungsarbeitsordner gefunden.")
+        # Completed work trees are disposable; their verified package remains
+        # the read-only source for a later status request.
+        published = []
+        for manifest in applications.glob("*/*/Manifest.json"):
+            if manifest.parent.parent.name == "_Universal-Lebenslauf":
+                continue
+            work = manifest.parent.parent / "_Arbeitsdateien" / manifest.parent.name
+            if work.exists() or work.is_symlink():
+                continue
+            try:
+                _published_status(work)
+                published.append((manifest.stat().st_mtime_ns, work))
+            except WorkflowError:
+                continue
+        if published:
+            published.sort(reverse=True)
+            if len(published) > 1 and published[0][0] == published[1][0]:
+                raise CliUsageError("Mehrere veröffentlichte Bewerbungen besitzen denselben Aktivitätszeitpunkt.")
+            return published[0][1]
+        raise ContractError("Kein gültiger Bewerbungsarbeitsordner oder veröffentlichter Bewerbungsstand gefunden.")
     activity = sorted(((max((item.stat().st_mtime_ns for item in path.rglob("*") if item.is_file()), default=path.stat().st_mtime_ns), path) for path in candidates), reverse=True)
     if len(activity) > 1 and activity[0][0] == activity[1][0]:
         raise CliUsageError("Mehrere Bewerbungen besitzen denselben letzten Aktivitätszeitpunkt.")
@@ -663,9 +683,44 @@ def _expected_candidate_patterns(scope: Mapping[str, Any]) -> List[str]:
     return patterns
 
 
+def _published_status(work: Path) -> Dict[str, Any]:
+    work = Path(os.path.abspath(str(work)))
+    if len(work.parents) < 3 or work.parent.name != "_Arbeitsdateien" or work.parent.parent.name == "_Universal-Lebenslauf":
+        raise CliUsageError("Veröffentlichter Status benötigt den bisherigen Bewerbungsarbeitsordner.")
+    root = require_private_applications_root(work.parents[2], must_exist=True)
+    safe_path(work, root, kind="dir")
+    target = safe_path(work.parent.parent / work.name, root, must_exist=True, kind="dir")
+    manifest = published_manifest(target, root)
+    if manifest.get("auftragsart") == "universal_lebenslauf" or not manifest.get("firma") or not manifest.get("rolle"):
+        raise ContractError("Manifest gehört nicht zu einer stellenbezogenen Bewerbung.")
+    date_value = parse_date(work.name[:10])
+    if (slug(str(manifest["firma"])) != target.parent.name
+            or work.name != date_value + "--" + slug(str(manifest["rolle"]))
+            or manifest.get("workId", work.name) != work.name):
+        raise ContractError("Veröffentlichtes Manifest gehört nicht zum angefragten Auftrag.")
+    return {
+        "schemaVersion": 2, "workFolder": str(work), "candidateFolder": None,
+        "publishedFolder": str(target), "publishedManifestValid": True,
+        "workFolderRemoved": True, "phase": "veroeffentlicht", "dialogStatus": "abgeschlossen",
+        "blockers": [], "missingCandidateFiles": [], "finalReportValid": False,
+        "finalStatus": "veroeffentlicht", "technicalAttempt": None,
+        "workflowCheckpoint": {"available": False, "valid": False, "reason": "arbeitsdaten_bereinigt"},
+        "requiredPrompts": [], "nextAction": "Unterlagen sind lokal freigegeben; Arbeitsdaten wurden bereinigt.",
+    }
+
+
 def handle_status(ctx: CommandContext, args: Mapping[str, Any]) -> int:
-    work = infer_work_context(Path(args["arbeitsordner"]), universal=False).work if args.get("arbeitsordner") else _latest_work(ctx)
+    work = Path(args["arbeitsordner"]) if args.get("arbeitsordner") else _latest_work(ctx)
+    if not work.exists():
+        result = _published_status(work)
+        if args.get("als_json"):
+            _json_out(ctx, result)
+        else:
+            ctx.ok("Phase: veröffentlicht; Arbeitsdaten bereinigt")
+            ctx.out("Bewerbungsordner: %s" % result["publishedFolder"])
+        return 0
     paths = infer_work_context(work, universal=False)
+    work = paths.work
     order = read_json(safe_path(work / "Bewerbungsauftrag.json", work, must_exist=True, kind="file"))
     safe_path(work / "Arbeitsnotizen.md", work, must_exist=True, kind="file")
     scope = document_scope(order)

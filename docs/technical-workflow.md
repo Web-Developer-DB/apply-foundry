@@ -15,6 +15,8 @@ Diese Referenz richtet sich an Agenten und technisch Interessierte. Für den nor
 
 Nach jeder sinnvollen Grenze aktualisiert der Agent den privaten Checkpoint über den Dispatcher. Der Checkpoint speichert Schritt, Status, Pfade, Größen und SHA-256-Werte; er ersetzt weder Wahrheits- noch Freigabenachweise.
 
+Nach erfolgreicher lokaler Freigabe prüft der Dispatcher den installierten Manifest-Satz und entfernt den datierten Arbeitsordner dieses Auftrags einschließlich Entwürfen, Screenshots, Revisionen, Cache und Diagnoseberichten. Eine dadurch leere `_Arbeitsdateien`-Sammlung wird ebenfalls entfernt. Das gilt für Bewerbungen und Universal-Lebensläufe. Freigegebene Zielpakete, private Stammquellen und andere offene Aufträge bleiben erhalten. Eine fehlgeschlagene Bereinigung wird mit Restpfad gemeldet; sie macht eine bereits erfolgreiche Veröffentlichung nicht rückgängig.
+
 HTML-Dokumente verwenden eingebettetes CSS mit `@page { size: A4; margin: 0; }` und `.page { width: 210mm; height: 297mm; }`. Eine feste Höhe darf nicht durch `min-height` ersetzt werden. Eine ausgewählte E-Mail ist ausschließlich UTF-8-Markdown mit dem Firmen-Slug aus dem Auftrag.
 
 `Stellenbeschreibung.md`, `Analyse.md`, `Qualitaetscheck.md` und `Druck-Hinweis.md` enthalten die tatsächlichen gemeinsamen Nachweise. Leere oder als Dummy gedachte Dateien sind unzulässig.
@@ -67,6 +69,8 @@ Private/Bewerbungen/FIRMA/YYYY-MM-DD--ROLLE/
 | `Finalisierungsbericht.json` | technischer Nachweis des aktuellen Vorbereitungsstands, nicht versenden |
 | `Sichtfreigabe.json` | persönlicher Freigabenachweis, nicht versenden |
 | `Tokenverbrauch.json` | optionaler privater Diagnosebericht, nicht versenden |
+
+Die Arbeitsberichte und Sichtprüfungsbilder gelten für die Vorbereitung und werden mit dem abgeschlossenen Arbeitsstand entfernt. Dauerhaft erhalten bleiben die im Zielpaket vorgesehenen internen Dokumente und das Manifest mit persönlicher Freigabe-ID und Dateihashes. `status` erkennt eine abgeschlossene Bewerbung aus diesem verifizierten Paket; der bisherige Arbeitsordner kann auch nach seiner Entfernung als Bezug angegeben werden. Eine spätere Überarbeitung erhält einen neuen Arbeitsstand und eine neue Prüfung.
 
 ### Offene Fragen
 
