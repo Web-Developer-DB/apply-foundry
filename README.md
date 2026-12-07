@@ -9,6 +9,11 @@
   Ein lokaler Workflow für wahrheitsgemäße, persönlich geprüfte Bewerbungsunterlagen.
 </p>
 
+> [!CAUTION]
+> **Codex Desktop unter Windows: Der automatische PDF-Export kann scheitern.** Im bisherigen Test schlug die Browser-Druckvorprüfung fehl. Nutze unter Windows vorerst **OpenCode**. Damit hat der PDF-Export im Praxistest funktioniert.
+>
+> **Unter Linux kannst du mit Codex Desktop arbeiten.** Öffne den lokalen Projektordner in der App und starte dort den Bewerbungsworkflow. [Details zum Windows-Test](#windows-pdf-export).
+
 <p align="center">
   <a href="#schnellstart"><strong>Loslegen</strong></a> &nbsp;·&nbsp;
   <a href="#beispiele">Beispiele ansehen</a> &nbsp;·&nbsp;
@@ -37,9 +42,6 @@ Das Projekt richtet sich an Bewerber, die einen eingerichteten Coding-Agenten ve
 **Voraussetzung:** Ein eingerichteter Coding-Agent, der Projektdateien lesen und schreiben, Terminalbefehle ausführen und die Regeln aus `AGENTS.md` berücksichtigen kann. Für die Dokumentprüfung braucht er außerdem PNG-Bildauswertung oder die vorgeschriebene persönliche Alternative. Beispiele sind Codex, Claude Code, Gemini CLI und OpenCode; siehe [Agenten und Nachweisstand](#agenten). Du brauchst außerdem deine Unterlagen und den vollständigen Text der Stellenanzeige.
 
 Aktuell vorgesehen sind **Windows, Linux und Intel-Macs auf x64**. Apple Silicon und andere ARM64-Systeme sind nicht freigegeben. Der Agent prüft Python 3.11+, Chrome/Edge/Chromium und die passende Systemschrift. Fehlende Voraussetzungen installiert er nur nach sichtbarem Plan und bestätigter Berechtigung.
-
-> [!IMPORTANT]
-> **Windows:** Der PDF-Export funktionierte im gemeldeten Praxistest mit OpenCode. In der Codex App für Windows wurde ein Fehler beim Browserstart beobachtet. Verwende für die PDF-Erstellung unter Windows vorerst OpenCode. [Stand der Windows-Prüfung](#windows-pdf-export).
 
 ### 1. Projekt herunterladen
 
@@ -79,7 +81,7 @@ Damit ist der Umfang eindeutig. Du kannst genauso „nur ein Anschreiben“ oder
 Öffne jede vom Agenten genannte Seitenvorschau und prüfe Inhalt, Namen, Zeiträume, Lesbarkeit und Seitenaufteilung. Bestätige danach ausdrücklich die persönliche Prüfung. Bei einer bestätigten reinen E-Mail prüfst du stattdessen die genannte Textdatei.
 
 > [!TIP]
-> Im normalen Ablauf verwendest du den Dialog mit deinem Agenten. Er nutzt die Projektwerkzeuge für Profilabgleich und technische Prüfungen. Unter Windows ist OpenCode für den automatischen PDF-Export praktisch erprobt. [Stand der Windows-Prüfung](#windows-pdf-export). Plane Zeit für Rückfragen und deine persönliche Prüfung ein.
+> Im normalen Ablauf verwendest du den Dialog mit deinem Agenten. Er nutzt die Projektwerkzeuge für Profilabgleich und technische Prüfungen. Plane Zeit für Rückfragen und deine persönliche Prüfung ein.
 
 <a id="beispiele"></a>
 
