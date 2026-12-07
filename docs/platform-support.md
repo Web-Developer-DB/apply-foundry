@@ -12,6 +12,12 @@ Die Python-Vertrags-CI ist für Windows, Linux und macOS x64 konfiguriert, ergä
 
 Der [gespeicherte Browserstabilitätsnachweis](../Tests/Stabilitaetsnachweise/browser-smoke.json) enthält derzeit keine dokumentierte Folge von drei grünen Läufen je Zielprofil. Der vollständige Browserworkflow bleibt deshalb **Vorschau**. Für Linux werden außerdem mehrere Distributionsfamilien geprüft. Die [Kompatibilitätsübersicht](../Tests/Agenten-Kompatibilitaet.md) beschreibt die Zielprofile.
 
+## Windows Praxistest
+
+Am 7. Dezember 2026 wurde für den Projektbranch ein erfolgreicher PDF-Export mit OpenCode unter Windows gemeldet. Im zuvor beobachteten Lauf mit der Codex App für Windows scheiterte die Chromium-Druckvorprüfung. Der Vergleich deutet auf den Ausführungskontext der Codex App hin. Die genaue interne Ursache sowie Agenten- und Browserversionen sind für diese Beobachtungen nicht protokolliert.
+
+OpenCode ist vorerst die empfohlene Umgebung für den PDF-Ablauf unter Windows. Der Terminal-Workaround für die Codex App wird nicht weiterverfolgt. Eine aktualisierte Codex App soll mit synthetischen Unterlagen erneut bis zum PDF-Export und zur Layoutprüfung getestet werden. Der gemeldete OpenCode-Lauf ergänzt den Nachweisstand als manueller Praxistest. Die Kriterien für die Browserstabilität gelten weiterhin.
+
 ## Voraussetzungen und erlaubte Paketwege
 
 | Plattform | Paketweg | Referenzschrift |

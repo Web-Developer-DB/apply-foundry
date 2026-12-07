@@ -1064,11 +1064,14 @@ def _normal_prepare(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, Any])
     return 0
 
 
-def _read_approval(work: Path, report_path: Path, report: Mapping[str, Any]) -> Mapping[str, Any]:
+def _read_approval(work: Path, report_path: Path, report: Mapping[str, Any], *, binding_root: Optional[Path] = None) -> Mapping[str, Any]:
     approval_path = safe_path(work / "Sichtfreigabe.json", work, must_exist=True, kind="file")
     approval = read_json(approval_path)
     if not isinstance(approval, dict) or approval.get("schemaVersion") != 1 or approval.get("kind") != "sichtfreigabe" or approval.get("humanConfirmation") is not True:
         raise ContractError("Sichtfreigabe besitzt kein gültiges bestätigtes Schema.")
+    if binding_root is not None and approval.get("artifactBindingRoot") != str(binding_root):
+        raise ContractError("Designfreigabe gehört nicht zum registrierten Arbeitsauftrag.")
+    set_root = binding_root if binding_root is not None else work
     request = report.get("approvalRequest")
     if not isinstance(request, dict) or approval.get("approvalId") != request.get("approvalId") or approval.get("artifactSetSha256") != request.get("artifactSetSha256"):
         raise ContractError("Sichtfreigabe ist nicht an die aktuelle Freigabe-ID oder den aktuellen Artefaktsatz gebunden.")
@@ -1077,13 +1080,13 @@ def _read_approval(work: Path, report_path: Path, report: Mapping[str, Any]) -> 
         raise ContractError("Sichtfreigabe gehört nicht zum aktuellen Finalisierungsbericht.")
     records = approval_records(report)
     assert_artifacts_current(records, work)
-    if artifact_set_hash(records, work) != str(approval.get("artifactSetSha256", "")):
+    if artifact_set_hash(records, set_root) != str(approval.get("artifactSetSha256", "")):
         raise ContractError("Artefaktsatz wurde seit der Sichtfreigabe verändert.")
     bound = approval.get("artifacts")
     if not isinstance(bound, list) or len(bound) != len(records):
         raise ContractError("Sichtfreigabe enthält nicht genau den vorbereiteten Artefaktsatz.")
     assert_artifacts_current(bound, work)
-    if artifact_set_hash(bound, work) != str(approval.get("artifactSetSha256", "")):
+    if artifact_set_hash(bound, set_root) != str(approval.get("artifactSetSha256", "")):
         raise ContractError("Sichtfreigabe-Artefakthashes stimmen nicht mit dem gebundenen Satz überein.")
     return approval
 
@@ -1132,6 +1135,28 @@ def _install_directory(stage: Path, target: Path, replace: bool) -> None:
         raise
 
 
+def _remove_completed_work(work: Path) -> None:
+    """Remove a work tree after its caller verified every installed package."""
+    for path in work.rglob("*"):
+        safe_path(path, work, must_exist=True)
+    for attempt in range(3):
+        try:
+            shutil.rmtree(work)
+            break
+        except FileNotFoundError:
+            if not work.exists():
+                break
+            if attempt == 2:
+                raise
+        except OSError:
+            if attempt == 2:
+                raise
+        time.sleep(0.05 * (attempt + 1))
+    collection = work.parent
+    if collection.is_dir() and not any(collection.iterdir()):
+        collection.rmdir()
+
+
 def _cleanup_published_work(ctx: Any, work: Path, target: Path, manifest_sha256: str, approval_id: str) -> int:
     """Delete only this completed work tree after verifying the installed package."""
     try:
@@ -1144,25 +1169,7 @@ def _cleanup_published_work(ctx: Any, work: Path, target: Path, manifest_sha256:
         if target != expected or target.is_relative_to(work) or work.is_relative_to(target):
             raise ContractError("Bereinigungsziel gehört nicht zum aktuellen Arbeitsauftrag.")
         published_manifest(target, context.applications_root, expected_sha256=manifest_sha256, approval_id=approval_id)
-        # Reject aliases even inside otherwise disposable revision/capture folders.
-        for path in work.rglob("*"):
-            safe_path(path, work, must_exist=True)
-        for attempt in range(3):
-            try:
-                shutil.rmtree(work)
-                break
-            except FileNotFoundError:
-                if not work.exists():
-                    break
-                if attempt == 2:
-                    raise
-            except OSError:
-                if attempt == 2:
-                    raise
-            time.sleep(0.05 * (attempt + 1))
-        collection = work.parent
-        if collection.is_dir() and not any(collection.iterdir()):
-            collection.rmdir()
+        _remove_completed_work(work)
     except (WorkflowError, OSError) as exc:
         _emit(ctx, f"[WARNUNG] Unterlagen veröffentlicht, Arbeitsbereinigung nicht abgeschlossen: {work} ({exc})", error=True)
         return 1
@@ -1314,7 +1321,8 @@ def _universal_paths(work: Path, args: Mapping[str, Any]) -> Dict[str, Any]:
 def _universal_prepare(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, Any]) -> int:
     work: Path = paths["work"]
     order = read_json(paths["order_path"])
-    validate_universal_order(order, work)
+    binding_root = paths["context"].work
+    validate_universal_order(order, binding_root)
     source_inputs = order.get("sourceInputs")
     if not isinstance(source_inputs, dict):
         raise ContractError("Universalauftrag enthält keine gebundenen Quellen.")
@@ -1350,9 +1358,13 @@ def _universal_prepare(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, An
     candidate_files = _regular_files(paths["candidate"])
     _shipping_files(order, candidate_files)
     candidate_records = [_record(path, work) for path in candidate_files]
+    snapshot_order = paths["order_path"]
+    if work != binding_root:
+        snapshot_order = safe_path(work / "Universalauftrag.json", work, kind="file")
+        write_atomic_json(snapshot_order, order)
     report: Dict[str, Any] = {
         "schemaVersion": 2, "status": "bereit_zur_sichtpruefung", "preparedAtUtc": utc_now(),
-        "workId": work.name, "order": _record(paths["order_path"], work),
+        "workId": binding_root.name, "order": _record(snapshot_order, work),
         "sources": {
             "stammdaten": {"name": paths["stammdaten"].name, "sha256": sha256_file(paths["stammdaten"])},
             "profil": {"name": paths["profil"].name, "sha256": sha256_file(paths["profil"])},
@@ -1364,13 +1376,16 @@ def _universal_prepare(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, An
     records = approval_records(report)
     report["approvalRequest"] = {
         "approvalId": new_approval_id(), "reviewKind": "png_sichtpruefung",
-        "artifactSetSha256": artifact_set_hash(records, work), "artifactCount": len(records), "createdAtUtc": utc_now(),
+        "artifactSetSha256": artifact_set_hash(records, binding_root), "artifactCount": len(records), "createdAtUtc": utc_now(),
     }
     write_atomic_json(paths["final_report"], report)
     _emit(ctx, "[OK] Universeller Lebenslauf ist technisch bereit zur persönlichen Sichtprüfung.")
     for screenshot in screenshots:
         _emit(ctx, f"- {screenshot}")
-    _emit(ctx, f"python3 Tools/bewerbung.py freigabe --arbeitsordner \"{work}\" --freigabe-id {report['approvalRequest']['approvalId']} --bestaetigt")
+    if args.get("entwurf"):
+        _emit(ctx, f"Design: {args['entwurf']} | Freigabe-ID: {report['approvalRequest']['approvalId']}")
+    else:
+        _emit(ctx, f"python3 Tools/bewerbung.py freigabe --arbeitsordner \"{work}\" --freigabe-id {report['approvalRequest']['approvalId']} --bestaetigt")
     return 0
 
 
@@ -1428,6 +1443,68 @@ def _universal_publish(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, An
     return _cleanup_published_work(ctx, work, paths["active"], manifest_sha256, approval["approvalId"])
 
 
+def _publish_design_variants(ctx: Any, paths: Mapping[str, Any], args: Mapping[str, Any]) -> int:
+    """Publish individually approved snapshots without replacing the default CV."""
+    from .universal_variants import design_variants
+
+    variants = design_variants(paths["work"])
+    staged = []
+    installed = []
+    try:
+        for variant in variants:
+            base, report = variant["work"], variant["report"]
+            approval = _read_approval(base, variant["report_path"], report, binding_root=paths["work"])
+            layout_report = read_json(base / "Layoutcheck/Layoutcheck-Bericht.json")
+            _assert_runtime_current(layout_report.get("runtime"), args, True)
+            for key, source in (("stammdaten", paths["stammdaten"]), ("profil", paths["profil"])):
+                if (report.get("sources") or {}).get(key, {}).get("sha256") != sha256_file(source):
+                    raise ContractError("Private Quelle wurde nach der Designvorbereitung verändert.")
+            files = approved_candidate_files(approval["artifacts"], base, base / "Kandidat")
+            _shipping_files(variant["order"], files)
+            html_files = [p for p in files if p.match("Lebenslauf - *.html")]
+            if len(html_files) != 1 or html_files[0].with_suffix(".pdf") not in files:
+                raise ContractError("Design benötigt genau einen freigegebenen HTML-/PDF-Satz.")
+            if report.get("layoutWarnings") and not approval.get("note"):
+                raise ContractError("Layoutwarnungen benötigen eine persönliche Freigabenotiz.")
+            if variant["target"].exists() and not _arg(args, "ersetzen", False):
+                raise ContractError(f"Design-Ziel existiert bereits: {variant['target']}")
+            stage = safe_path(paths["active"].parent / (".publish-" + uuid.uuid4().hex), paths["root"], kind="dir")
+            staged.append((variant, stage, approval))
+            (stage / "Versand").mkdir(parents=True)
+            (stage / "Intern").mkdir()
+            for source, folder in ((html_files[0], "Intern"), (html_files[0].with_suffix(".pdf"), "Versand")):
+                _copy_approved_file(source, stage / folder / source.name, files[source])
+            shutil.copy2(base / "Sichtfreigabe.json", stage / "Intern/Sichtfreigabe.json")
+            write_atomic_json(stage / "Manifest.json", {
+                "schemaVersion": 1, "auftragsart": "universal_lebenslauf",
+                "fachrichtung": variant["order"]["fachrichtung"], "zielrollen": variant["order"]["zielrollen"],
+                "designvariante": variant["name"], "activatedAtUtc": utc_now(), "workId": paths["work"].name,
+                "personalReview": {"kind": "png_sichtpruefung", "confirmed": True,
+                                   "approvalId": approval["approvalId"], "note": approval.get("note", "")},
+                "sourceInputs": report.get("sources"), "layoutWarnings": report.get("layoutWarnings") or [],
+                "files": [_record(p, stage) for p in sorted(stage.rglob("*")) if p.is_file()],
+            })
+            published_manifest(stage, paths["root"], approval_id=approval["approvalId"])
+        for variant, stage, approval in staged:
+            manifest_hash = sha256_file(stage / "Manifest.json")
+            _install_directory(stage, variant["target"], bool(_arg(args, "ersetzen", False)))
+            installed.append((variant["target"], manifest_hash, approval["approvalId"]))
+            _emit(ctx, f"[OK] Universal-Design lokal freigegeben: {variant['target']}")
+        for target, manifest_hash, approval_id in installed:
+            published_manifest(target, paths["root"], expected_sha256=manifest_hash, approval_id=approval_id)
+        _remove_completed_work(paths["work"])
+    except Exception:
+        for _, stage, _ in staged:
+            if stage.exists():
+                shutil.rmtree(stage)
+        if installed:
+            _emit(ctx, "[WARNUNG] Bereits veröffentlichte Designpakete: " + ", ".join(str(p[0]) for p in installed), error=True)
+            _emit(ctx, f"[WARNUNG] Arbeitsdaten bleiben zur Kontrolle erhalten: {paths['work']}", error=True)
+        raise
+    _emit(ctx, f"[OK] Arbeitsdaten des freigegebenen Designauftrags entfernt: {paths['work']}")
+    return 0
+
+
 def universal_finalisieren(ctx: Any, args: Mapping[str, Any]) -> int:
     work = Path(str(args["arbeitsordner"]))
     root = _applications_root_from(work)
@@ -1435,6 +1512,26 @@ def universal_finalisieren(ctx: Any, args: Mapping[str, Any]) -> int:
     paths = _universal_paths(work, args)
     if bool(_arg(args, "visuell_geprueft", False)) or _arg(args, "visuelle_freigabe_notiz", None):
         raise CliUsageError("Legacy-Sichtschalter ersetzen keine gebundene Chat-Freigabe. Verwende den Befehl 'freigabe'.")
+    if args.get("entwurf"):
+        if args.get("veroeffentlichen") or args.get("designvarianten"):
+            raise CliUsageError("--entwurf dient hier nur der Vorbereitung eines registrierten Designs.")
+        from .universal_variants import design_variant
+
+        draft = design_variant(work, str(args["entwurf"]), prepared=False)["work"]
+        paths.update({
+            "work": draft,
+            "candidate": safe_path(draft / "Kandidat", draft, must_exist=True, kind="dir"),
+            "layout": draft / "Layoutcheck", "pdf_dir": draft / "PDF-Export",
+            "layout_report": draft / "Layoutcheck/Layoutcheck-Bericht.json",
+            "pdf_report": draft / "PDF-Export/PDF-Export-Bericht.json",
+            "ats_report": draft / "ATS-Pruefbericht.json",
+            "final_report": safe_path(draft / "Universal-Finalisierungsbericht.json", draft, kind="file"),
+        })
+        return _universal_prepare(ctx, paths, args)
+    if _arg(args, "designvarianten", False):
+        if not _arg(args, "veroeffentlichen", False):
+            raise CliUsageError("--designvarianten erfordert --veroeffentlichen und einzeln bestätigte Entwürfe.")
+        return _publish_design_variants(ctx, paths, args)
     return _universal_publish(ctx, paths, args) if bool(_arg(args, "veroeffentlichen", False)) else _universal_prepare(ctx, paths, args)
 
 

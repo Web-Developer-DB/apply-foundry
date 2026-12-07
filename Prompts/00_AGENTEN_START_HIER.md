@@ -188,6 +188,24 @@ Aktivfassung hashgleich übernommen. Eine neue Aktivfassung verändert keine
 bereits eingefrorenen Bewerbungssnapshots. Technische Details stehen in 11,
 die genaue Ablage in 10.
 
+Mehrere ausdrücklich gewünschte Designvarianten dürfen nach persönlicher Prüfung
+aller betreffenden Seiten getrennt veröffentlicht werden. Der Arbeitsordner
+enthält dafür ein `Variantenregister.json` mit `varianten`-Einträgen aus `name`
+und `ordner`; jeder Entwurf liegt unmittelbar unter `Entwuerfe/`. Erstelle
+pro Entwurf einen vollständigen `Kandidat/`-Satz und bereite ihn mit
+`universal-finalisieren --arbeitsordner "ARBEITSORDNER" --entwurf DESIGNNAME`
+vor. Zeige die dabei ausgegebenen Seitenbilder getrennt je Design. Binde für jeden Entwurf
+die zugehörige Freigabe mit `freigabe --entwurf DESIGNNAME` und der ausgegebenen
+Freigabe-ID. Veröffentliche anschließend gemeinsam mit
+`universal-finalisieren --arbeitsordner "ARBEITSORDNER" --designvarianten --veroeffentlichen`.
+Die Pakete liegen unter `Universal--DESIGNNAME/` im Universal-Namensraum; die
+bisherige Aktivfassung bleibt erhalten. Der Dispatcher prüft alle installierten
+Pakete, bevor er den gemeinsamen Arbeitsordner bereinigt. Eine Freigabe gilt
+weiterhin ausschließlich für die konkret persönlich geprüften Dateihashes.
+Bei späterer Verwendung zeigt `universal-status --als-json` die gültigen
+Designpakete. Übernimm das vom Nutzer gewählte Design mit
+`neu --universal-lebenslauf-path` als unveränderte Universalquelle.
+
 ## Feste Verträge
 
 - Kandidaten und Berichte stellenbezogener Bewerbungen liegen ausschließlich

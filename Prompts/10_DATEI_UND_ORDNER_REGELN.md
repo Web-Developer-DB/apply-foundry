@@ -58,6 +58,14 @@ Die aktive HTML-Datei der gewählten Fachrichtung wird bei `dokumentumfang.leben
 
 ## Hauptordner für Bewerbungen
 
+Zusätzlich ausdrücklich beauftragte und einzeln persönlich freigegebene
+Universal-Designvarianten liegen unter
+`Private/Bewerbungen/_Universal-Lebenslauf/Universal--DESIGNNAME/`.
+Jedes Paket enthält `Versand/`, `Intern/` und `Manifest.json`; die vorhandene
+Aktivfassung wird dadurch nicht ersetzt. `Versand/` enthält nur die freigegebene
+PDF. Design-Snapshots und Prüfseiten bleiben bis zur erfolgreichen gemeinsamen
+Veröffentlichung im aktuellen Arbeitsordner und werden danach mit ihm bereinigt.
+
 Alle neuen Bewerbungen werden unter diesem Ordner gespeichert:
 
 `Private/Bewerbungen/`

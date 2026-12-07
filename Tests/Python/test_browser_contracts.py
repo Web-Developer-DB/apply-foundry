@@ -523,7 +523,10 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
     def test_universal_systemadministration_finalization_and_manifest(self):
         self._check_universal_finalization("systemadministration", "Systemadministration", ["--fachrichtung", "systemadministration"])
 
-    def _check_universal_finalization(self, direction, folder_suffix, direction_args):
+    def test_registered_universal_design_is_rendered_approved_and_reused(self):
+        self._check_universal_finalization("softwareentwicklung", "Softwareentwicklung", [], design="Klassisch")
+
+    def _check_universal_finalization(self, direction, folder_suffix, direction_args, *, design=None):
         candidates = browser_candidates("auto", None, False, True)
         self.assertTrue(candidates, "Browser-Suite erfordert einen nativen Chrome-/Chromium-/Edge-Pfad")
         browser = candidates[0]
@@ -566,7 +569,15 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
             )
             work = applications / ("_Universal-Lebenslauf/_Arbeitsdateien/2026-08-23--" + folder_suffix)
             order = json.loads((work / "Universalauftrag.json").read_text(encoding="utf-8"))
-            candidate = work / "Kandidat"
+            design_path = work / "Entwuerfe" / design if design else work
+            candidate = design_path / "Kandidat"
+            design_args = []
+            if design:
+                candidate.mkdir(parents=True)
+                (work / "Variantenregister.json").write_text(json.dumps({
+                    "varianten": [{"name": design, "ordner": "Entwuerfe/" + design}],
+                }), encoding="utf-8")
+                design_args = ["--entwurf", design]
             evidence = (
                 "Dieser vollständig synthetische Nachweis dokumentiert die fachliche Vorbereitung und die lokale "
                 "Vertragsprüfung ohne echte Bewerber-, Arbeitgeber- oder Projektdaten in nachvollziehbarer Form."
@@ -606,9 +617,9 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
             cli(
                 "universal-finalisieren", "--arbeitsordner", work, "--stammdaten-path", master,
                 "--profil-path", profile, "--browser-executable-path", browser.path,
-                "--timeout-seconds", "90",
+                "--timeout-seconds", "90", *design_args,
             )
-            report_path = work / "Universal-Finalisierungsbericht.json"
+            report_path = design_path / "Universal-Finalisierungsbericht.json"
             prepared = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual("bereit_zur_sichtpruefung", prepared["status"])
             self.assertEqual(2, len(prepared["screenshots"]))
@@ -617,13 +628,14 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
                 "freigabe", "--arbeitsordner", work,
                 "--freigabe-id", prepared["approvalRequest"]["approvalId"], "--bestaetigt",
                 "--notiz", "Beide synthetischen A4-Seiten persönlich geprüft; die Weißräume sind beabsichtigt.",
+                *design_args,
             )
             cli(
                 "universal-finalisieren", "--arbeitsordner", work, "--stammdaten-path", master,
                 "--profil-path", profile, "--browser-executable-path", browser.path,
-                "--veroeffentlichen",
+                "--veroeffentlichen", *(["--designvarianten"] if design else []),
             )
-            active = applications / ("_Universal-Lebenslauf/Aktiv--" + folder_suffix)
+            active = applications / "_Universal-Lebenslauf" / ("Universal--" + design if design else "Aktiv--" + folder_suffix)
             manifest = json.loads((active / "Manifest.json").read_text(encoding="utf-8"))
             self.assertEqual("universal_lebenslauf", manifest["auftragsart"])
             self.assertEqual(direction, manifest["fachrichtung"])
@@ -633,7 +645,15 @@ class ChromiumWorkflowSmoke(unittest.TestCase):
             self.assertEqual(1, len(list((active / "Intern").glob("*.html"))))
             self.assertFalse(work.exists())
             status = cli("universal-status", "--bewerbungen-root", applications, "--fachrichtung", direction, "--als-json")
-            self.assertEqual("aktiv", json.loads(status.stdout)["phase"])
+            status_data = json.loads(status.stdout)
+            self.assertEqual("designvarianten_verfuegbar" if design else "aktiv", status_data["phase"])
+            if design:
+                source = status_data["designVariants"][0]["html"]
+                cli("neu", "--firma", "Design-Test GmbH", "--rolle", "Entwicklung", "--umfang", "B",
+                    "--bewerbungen-root", applications, "--stammdaten-path", master, "--profil-path", profile,
+                    "--universal-lebenslauf-path", source)
+                snapshot, = applications.glob("Design-Test-GmbH/_Arbeitsdateien/*/Kandidat/Lebenslauf - Muster.Max.html")
+                self.assertEqual(Path(source).read_bytes(), snapshot.read_bytes())
 
 
 if __name__ == "__main__":

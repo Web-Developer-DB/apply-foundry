@@ -1,5 +1,32 @@
 # Technischer Check-Workflow
 
+## Mehrere Universal-Designvarianten
+
+`universal-finalisieren --arbeitsordner "ARBEITSORDNER" --entwurf "DESIGNNAME"`
+bereitet den Kandidatensatz eines registrierten Entwurfs vollständig vor. Der
+Dispatcher speichert den Universalauftrag und die aktuellen Nachweise im
+Entwurfsordner und gibt dessen Prüfbilder und Freigabe-ID aus.
+
+`freigabe --arbeitsordner "ARBEITSORDNER" --entwurf "DESIGNNAME" --freigabe-id FR-XXXXXXXXXXXX --bestaetigt`
+bindet einen registrierten Design-Snapshot nach ausdrücklicher persönlicher
+Sichtbestätigung an seinen vorbereiteten Artefaktsatz. Die tatsächlichen Dateien
+werden im Snapshot geprüft; die ursprünglichen logischen Arbeitspfade des
+Vorbereitungsberichts bleiben als `artifactBindingRoot` ausdrücklich gebunden.
+Geänderte Inhalte, eine fremde Freigabe-ID oder zusätzliche Kandidaten sind gesperrt.
+
+`universal-finalisieren --arbeitsordner "ARBEITSORDNER" --designvarianten --veroeffentlichen`
+validiert vor der Installation sämtliche registrierten Einzel-Freigaben,
+Quellhashes und Runtime-Nachweise. Die Pakete entstehen unter
+`Universal--DESIGNNAME/` mit PDF in `Versand/`, HTML und Sichtfreigabe in `Intern/`
+sowie einem vollständigen Manifest. Eine bestehende Standard-Aktivfassung bleibt
+unverändert. Erst nach gültiger Installation aller Pakete wird der gemeinsame
+datierte Arbeitsordner entfernt; bei einem Fehler bleibt er zur Kontrolle
+erhalten und bereits installierte Ziele werden benannt.
+
+`universal-status --als-json` listet verifizierte Designpakete in
+`designVariants`. Eine ausdrücklich ausgewählte Variante kann über
+`neu --universal-lebenslauf-path` als hashgebundene Universalquelle verwendet werden.
+
 ## Ziel
 
 Dieser Workflow verhindert wiederkehrende technische Probleme bei der Erstellung und Prüfung finaler Bewerbungsunterlagen.
@@ -200,6 +227,12 @@ python3 Tools/bewerbung.py layout --ordner "Private/Bewerbungen/FIRMA/_Arbeitsda
 - denselben Befehl außerhalb der Sandbox oder mit lokaler Browserfreigabe erneut ausführen
 - bei Bedarf den tatsächlich installierten Browser mit `--browser chrome`, `--browser edge` oder `--browser chromium` gezielt diagnostizieren
 - den Sandbox-Fehler in `Qualitaetscheck.md` nur als technischen Laufzeitfehler dokumentieren
+
+Scheitert die Browser-Druckvorprüfung in der Codex App unter Windows, verwende den
+[dokumentierten Windows-Ablauf](../docs/platform-support.md#windows-praxistest):
+Empfehle OpenCode zur technischen Fortsetzung und warte für einen erneuten Test
+der Codex App auf ein Update. Der betroffene Arbeitsstand bleibt bis zur
+erfolgreichen technischen Vorbereitung und persönlichen Prüfung erhalten.
 
 Auf normalen Hosts bleibt die Chromium-Sandbox aktiv; `--no-sandbox` und `--disable-gpu-sandbox` werden nicht verwendet. Der Linux-Python-Kern lehnt einen Browserstart als Root fail-closed ab. Nur die ephemeren Root-Container von `linux-compatibility.yml` dürfen mit dem ausdrücklich gesetzten `APPLY_FOUNDRY_ALLOW_UNSANDBOXED_BROWSER=1` die eng begrenzte CI-Ausnahme aktivieren; Agenten und Benutzer dürfen diese Variable nicht als lokale Problemlösung setzen.
 

@@ -54,6 +54,8 @@ COMMANDS = {
         "--arbeitsordner": P("arbeitsordner"), "--browser": E("browser", ("auto", "chrome", "edge", "chromium")),
         "--browser-executable-path": P("browser_executable_path"), "--stammdaten-path": P("stammdaten_path"),
         "--profil-path": P("profil_path"), "--veroeffentlichen": S("veroeffentlichen"),
+        "--designvarianten": S("designvarianten"),
+        "--entwurf": O("entwurf", placeholder="DESIGNNAME"),
         "--visuell-geprueft": S("visuell_geprueft"), "--visuelle-freigabe-notiz": O("visuelle_freigabe_notiz", placeholder="TEXT"),
         "--ersetzen": S("ersetzen"), "--timeout-seconds": I("timeout_seconds", 1, 600, "SEKUNDEN"),
     }, ("--arbeitsordner",)),
@@ -124,6 +126,7 @@ COMMANDS = {
     "freigabe": CommandSpec("Chat-bestätigte Sichtfreigabe an den aktuellen Artefaktsatz binden", {
         "--arbeitsordner": P("arbeitsordner"), "--freigabe-id": O("freigabe_id", placeholder="ID"),
         "--bestaetigt": S("bestaetigt"), "--notiz": O("notiz", placeholder="TEXT"),
+        "--entwurf": O("entwurf", placeholder="DESIGNNAME"),
     }, ("--arbeitsordner", "--freigabe-id", "--bestaetigt")),
     "tokenbericht": CommandSpec("Gemessene Nutzungsdaten in den privaten Bericht übernehmen", {
         "--arbeitsordner": P("arbeitsordner"), "--messbereich": E("messbereich", ("lebenslauf", "gesamte_bewerbung", "technische_vorbereitung")),

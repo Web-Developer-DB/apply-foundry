@@ -11,6 +11,11 @@ Freigabegates sind plattformgleich.
 | Linux x64 | Python, APT/DNF/YUM/Pacman/Zypper | Vorschau bis drei dokumentierte Browserläufe je Zielprofil |
 | macOS Intel x64 | Python, ausschließlich Homebrew | Vorschau bis drei dokumentierte Browserläufe |
 
+Für Windows liegt ein gemeldeter Praxistest mit erfolgreichem PDF-Export in
+OpenCode vor. In der Codex App für Windows wurde ein Fehler der
+Browser-Vorprüfung beobachtet. Weitere Einzelheiten und der geplante
+Wiederholungstest stehen im [Windows-Praxistest](../docs/platform-support.md#windows-praxistest).
+
 Vor jedem Start, Reparatur- oder Testauftrag gilt:
 
 ```bash

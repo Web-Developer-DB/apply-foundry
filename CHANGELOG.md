@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Die Windows-Dokumentation hält den erfolgreichen OpenCode-Praxistest für den PDF-Export und das beobachtete Problem in der Codex App fest. OpenCode ist die Empfehlung für Windows bis zum Wiederholungstest nach einem App-Update. Die bisherige Anleitung zum manuellen Terminal-Workaround entfällt.
+
+- Mehrere persönlich geprüfte Universal-Designentwürfe können getrennt unter `Universal--DESIGN/Versand` veröffentlicht werden. `freigabe --entwurf DESIGNNAME` bindet jeden registrierten Snapshot an seine eigene Freigabe-ID; `universal-finalisieren --designvarianten --veroeffentlichen` prüft alle Pakete und Quellen vor der Installation. Die bestehende Aktivfassung bleibt erhalten; der Arbeitsordner wird erst nach Verifikation sämtlicher installierter Designpakete bereinigt.
+
 - Nach erfolgreicher lokaler Veröffentlichung entfernen jetzt beide Finalisierungswege den vollständigen auftragszugehörigen Arbeitsordner einschließlich Revisionen, Designreviews, Screenshots, Cache und Diagnoseberichten. Zuvor werden das installierte Manifest, der exakte Dateibestand, die Dateihashes und die persönliche Freigabe-ID geprüft. Andere Aufträge und private Quellen bleiben erhalten; Bereinigungsfehler werden mit Restpfad gemeldet.
 - Agentenregeln und Workflow verlangen die kontrollierte Abschlussbereinigung und verhindern das anschließende Neuanlegen von Arbeitsberichten. Die Standabfrage erkennt bereinigte Bewerbungen aus dem verifizierten veröffentlichten Paket. Synthetische Tests schützen Freigabegrenzen, Zielpakete, fremde Aufträge und Fehlerpfade der Bereinigung.
 

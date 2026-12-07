@@ -290,11 +290,18 @@ def _resolve_universal_input(
     if source.is_relative_to(namespace):
         active = source.parent.parent
         if active.parent != namespace or source.parent.name != "Intern":
-            raise ContractError("Eine interne Universalquelle muss aus einer aktiven Fassung stammen.")
-        valid, manifest = _active_manifest_valid(active, direction, applicant=applicant)
-        if not valid or manifest is None:
-            raise ContractError("Die interne Universalquelle besitzt keinen gültigen Freigabe- und Hashnachweis.")
-        html_record = next(record for record in manifest["files"] if record["path"] == "Intern/" + name)
+            raise ContractError("Eine interne Universalquelle muss aus einem freigegebenen Paket stammen.")
+        if active.name.startswith("Universal--"):
+            from .universal_variants import published_design
+
+            manifest = published_design(active, applications, direction)
+        else:
+            valid, manifest = _active_manifest_valid(active, direction, applicant=applicant)
+            if not valid or manifest is None:
+                raise ContractError("Die interne Universalquelle besitzt keinen gültigen Freigabe- und Hashnachweis.")
+        html_record = next((record for record in manifest["files"] if record["path"] == "Intern/" + name), None)
+        if html_record is None:
+            raise ContractError("Freigegebenes Universalpaket gehört nicht zum gewählten Dateinamen.")
         if html_record["sha256"].upper() != source_hash:
             raise ContractError("Die aktive Universalquelle wurde während der Auswahl verändert.")
         direction = manifest["fachrichtung"]
@@ -586,6 +593,19 @@ def handle_universal_status(ctx: CommandContext, args: Mapping[str, Any]) -> int
     active = Path(active_packages[direction]) if direction in active_packages else universal_active_path(applications, direction)
     valid, manifest = _active_manifest_valid(active, direction)
     active_work_id = str((manifest or {}).get("workId", ""))
+    from .universal_variants import published_design
+
+    designs = []
+    for folder in sorted(namespace.glob("Universal--*")):
+        try:
+            design = published_design(folder, applications, direction if args.get("fachrichtung") or context else None)
+        except (WorkflowError, OSError):
+            continue
+        designs.append({
+            "name": design["designvariante"], "fachrichtung": design["fachrichtung"], "folder": str(folder),
+            "html": str(folder / next(item["path"] for item in design["files"] if item["path"].endswith(".html"))),
+            "pdf": str(folder / next(item["path"] for item in design["files"] if item["path"].endswith(".pdf"))),
+        })
     if work is not None:
         if valid and work.name == active_work_id:
             phase = "aktiv_bereinigung_ausstehend"
@@ -607,6 +627,8 @@ def handle_universal_status(ctx: CommandContext, args: Mapping[str, Any]) -> int
         phase = "aktiv"
     elif active.is_dir():
         phase = "aktiv_ungueltig"
+    elif designs:
+        phase = "designvarianten_verfuegbar"
     else:
         phase = "nicht_angelegt"
     actions = {
@@ -615,11 +637,12 @@ def handle_universal_status(ctx: CommandContext, args: Mapping[str, Any]) -> int
         "aktiv": "Keine Aktion erforderlich; aktive Quelle kann unverändert verwendet werden.",
         "aktiv_bereinigung_ausstehend": "Aktivierung ist gültig; universal-finalisieren erneut aufrufen, um den Arbeitsordner zu bereinigen.",
         "aktiv_ungueltig": "Aktiver Manifest-Satz ist unvollständig oder verändert und muss neu erzeugt werden.",
+        "designvarianten_verfuegbar": "Veröffentlichte Designs können einzeln als Universalquelle verwendet werden.",
         "nicht_angelegt": "Mit universal-neu einen neuen Universal-Lebenslauf-Arbeitsstand anlegen.",
     }
     result = {"phase": phase, "fachrichtung": direction, "workFolder": str(work) if work else None,
               "activeFolder": str(active) if active.is_dir() else None, "activeManifestValid": valid,
-              "activeFolders": active_packages, "nextAction": actions[phase]}
+              "activeFolders": active_packages, "designVariants": designs, "nextAction": actions[phase]}
     if args.get("als_json"):
         _json_out(ctx, result)
     else:
@@ -628,6 +651,8 @@ def handle_universal_status(ctx: CommandContext, args: Mapping[str, Any]) -> int
             ctx.out("Arbeitsordner: %s" % work)
         for key, path in active_packages.items():
             ctx.out("Aktiv (%s): %s" % (key, path))
+        for design in designs:
+            ctx.out("Design (%s, %s): %s" % (design["name"], design["fachrichtung"], design["folder"]))
         ctx.out("Nächster Schritt: %s" % actions[phase])
     return 0
 
@@ -2073,12 +2098,20 @@ def _safe_absolute_path(path: Path, *, must_exist: bool = False, kind: Optional[
 def handle_freigabe(ctx: CommandContext, args: Mapping[str, Any]) -> int:
     paths = infer_work_context(Path(args["arbeitsordner"]), universal=None)
     work = paths.work
+    is_universal = work.parent.parent.name == "_Universal-Lebenslauf"
+    candidate_folder = paths.candidate
+    binding_root = work
+    if args.get("entwurf"):
+        if not is_universal:
+            raise ContractError("--entwurf ist nur für Universal-Designvarianten zulässig.")
+        from .universal_variants import design_variant
+        work = design_variant(work, str(args["entwurf"]))["work"]
+        candidate_folder = work / "Kandidat"
     if not args.get("bestaetigt"):
         raise ContractError("Die Freigabe-ID darf erst nach ausdrücklicher Chat-Bestätigung mit --bestaetigt gespeichert werden.")
     approval_id = str(args["freigabe_id"])
     if not re.fullmatch(r"FR-[A-Z0-9]{12}", approval_id):
         raise ContractError("Freigabe-ID besitzt nicht das erwartete Format FR-XXXXXXXXXXXX.")
-    is_universal = work.parent.parent.name == "_Universal-Lebenslauf"
     if not is_universal:
         order = read_json(safe_path(work / "Bewerbungsauftrag.json", work, must_exist=True, kind="file"))
         require_application_decision(order)
@@ -2096,8 +2129,8 @@ def handle_freigabe(ctx: CommandContext, args: Mapping[str, Any]) -> int:
     if not records:
         raise ContractError("Finalisierungsbericht enthält keinen freizugebenden Artefaktsatz.")
     assert_artifacts_current(records, work)
-    approved_candidate_files(records, work, paths.candidate)
-    set_hash = artifact_set_hash(records, work)
+    approved_candidate_files(records, work, candidate_folder)
+    set_hash = artifact_set_hash(records, binding_root)
     if set_hash != str(request.get("artifactSetSha256", "")):
         raise ContractError("Artefaktsatz hat sich seit der Vorbereitung verändert.")
     relative_records: List[Dict[str, Any]] = []
@@ -2128,6 +2161,8 @@ def handle_freigabe(ctx: CommandContext, args: Mapping[str, Any]) -> int:
         "reviewKind": str(report.get("personalReview", "")),
         "note": _normalize_note(str(args.get("notiz", ""))),
     }
+    if args.get("entwurf"):
+        approval["artifactBindingRoot"] = str(binding_root)
     with file_lock(approval_path):
         write_atomic_json(approval_path, approval)
     if report_path.name == "Finalisierungsbericht.json":

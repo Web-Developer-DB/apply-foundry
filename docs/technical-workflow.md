@@ -98,6 +98,20 @@ Nach der technischen Vorbereitung gilt:
 
 Die Freigabe-ID und alle geprüften Artefakthashes müssen beim späteren Veröffentlichen noch aktuell sein. Ein veralteter Screenshot oder ein geänderter Kandidat kann nicht weiterverwendet werden.
 
+## Universal-Designvarianten
+
+Bitte den Agenten um die gewünschten Designs, zum Beispiel „klassisch“ und „modern“. Er erstellt die Varianten für dieselbe fachliche Ausrichtung und legt pro Design getrennte Seitenvorschauen vor. Bestätige persönlich die Seiten jedes Designs, das freigegeben werden soll. Die PDFs liegen danach in den jeweiligen `Universal--DESIGNNAME/Versand/`-Ordnern. `universal-status --als-json` zeigt gültige Varianten mit HTML- und PDF-Pfad. Nenne dem Agenten das gewünschte Design für die nächste Bewerbung. Er verwendet dessen freigegebene HTML-Datei über `neu --universal-lebenslauf-path` unverändert.
+
+Der Agent legt mit `universal-neu` einen Universalauftrag an. Für jedes Design erstellt er einen eigenen Kandidatensatz einschließlich der fachlichen Nachweise unter `Entwuerfe/DESIGNNAME/Kandidat/` und registriert den Entwurf in `Variantenregister.json` im Arbeitsordner. Die Feldwerte `name` und `ordner` stehen in der Liste `varianten`. Jede Gestaltung erhält einen eigenen vollständigen technischen Lauf und ihre eigene Freigabe-ID:
+
+```bash
+python3 Tools/bewerbung.py universal-finalisieren --arbeitsordner "ARBEITSORDNER" --entwurf "DESIGNNAME"
+python3 Tools/bewerbung.py freigabe --arbeitsordner "ARBEITSORDNER" --entwurf "DESIGNNAME" --freigabe-id FR-XXXXXXXXXXXX --bestaetigt
+python3 Tools/bewerbung.py universal-finalisieren --arbeitsordner "ARBEITSORDNER" --designvarianten --veroeffentlichen
+```
+
+Der letzte Befehl überprüft und veröffentlicht die registrierten, einzeln freigegebenen Designs. Die Standard-Aktivfassung bleibt eigenständig. Der Dispatcher bereinigt den gemeinsamen Arbeitsordner erst nach Prüfung aller installierten Pakete.
+
 ## Persönliche Prüfung, Layout und Veröffentlichung
 
 ### Seiten persönlich prüfen
